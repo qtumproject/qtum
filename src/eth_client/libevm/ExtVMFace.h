@@ -272,6 +272,9 @@ public:
     /// Is the address from precompiled contract
     virtual bool isPrecompiled(Address) const = 0;
 
+    /// Transfer log
+    virtual void transfer_log(const Address& sender, const Address& recipient, const u256& amount) = 0;
+
 private:
     EnvInfo const& m_envInfo;
 

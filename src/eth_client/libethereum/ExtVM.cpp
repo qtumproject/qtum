@@ -110,7 +110,12 @@ evmc_status_code transactionExceptionToEvmcStatusCode(TransactionException ex) n
 CallResult ExtVM::call(CallParameters& _p)
 {
     Executive e{m_s, envInfo(), m_sealEngine, depth + 1};
-    if (!e.call(_p, gasPrice, origin))
+    bool result = e.call(_p, gasPrice, origin);
+
+    // Add the ETH transfer log
+    sub.logs += e.logs();
+
+    if (!result)
     {
         go(depth, e, _p.onOp);
         e.accrueSubState(sub);
@@ -152,12 +157,16 @@ CreateResult ExtVM::create(u256 _endowment, u256& io_gas, bytesConstRef _code, I
         result = e.create2Opcode(myAddress, _endowment, gasPrice, io_gas, _code, origin, _recipient);
     }
 
+    // Add the ETH transfer log
+    sub.logs += e.logs();
+
     if (!result)
     {
         go(depth, e, _onOp);
         e.accrueSubState(sub);
     }
     io_gas = e.gas();
+
     return {transactionExceptionToEvmcStatusCode(e.getException()), e.takeOutput(), e.newAddress()};
 }
 
@@ -170,7 +179,9 @@ bool ExtVM::selfdestruct(Address _a)
     if(!m_s.addressInUse(_a)){
         m_sealEngine.deleteAddresses.insert(_a);
     }
-    m_s.transferBalance(myAddress, _a, m_s.balance(myAddress));
+    u256 amount = m_s.balance(myAddress);
+    transfer_log(myAddress, _a, amount);
+    m_s.transferBalance(myAddress, _a, amount);
     return ExtVMFace::selfdestruct(_a);
 }
 
@@ -203,4 +214,29 @@ h256 ExtVM::blockHash(u256 _number)
 bool ExtVM::isPrecompiled(Address _a) const
 {
     return m_sealEngine.isPrecompiled(_a, envInfo().number());
+}
+
+void ExtVM::transfer_log(const Address& sender, const Address& recipient, const u256& amount)
+{
+    EVMSchedule const& schedule = evmSchedule();
+    if (!schedule.eip8037Mode) {
+        return;
+    }
+
+    emit_transfer_log(sub.logs, sender, recipient, amount);
+}
+
+void ExtVM::emit_transfer_log(LogEntries &logs, const Address& sender, const Address& recipient, const u256& amount)
+{
+    if (amount == 0)  // No log for 0 value transfers.
+        return;
+
+    if (sender == recipient)  // No log for self transfers (balance unchanged).
+        return;
+
+    /// The ETH transfer log topic (EIP-7708): keccak256("Transfer(address,address,uint256)")
+    static const h256 TRANSFER_EVENT_TOPIC {"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"};
+    h256s _topics = {TRANSFER_EVENT_TOPIC, h256(sender), h256(recipient)};
+    h256 _data = h256(amount);
+    logs.push_back(LogEntry(SystemAddress, _topics, _data.asBytes()));
 }

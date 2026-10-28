@@ -104,6 +104,12 @@ public:
     /// Is the address from precompiled contract
     bool isPrecompiled(Address _a) const final;
 
+    /// Transfer log
+    void transfer_log(const Address& sender, const Address& recipient, const u256& amount) final;
+
+    /// Emit an ETH transfer log (LOG3) from SYSTEM_ADDRESS for a value transfer (EIP-7708).
+    static void emit_transfer_log(LogEntries &logs, const Address& sender, const Address& recipient, const u256& amount);
+
 private:
     EVMSchedule const& initEvmSchedule(int64_t _blockNumber, u256 const& _version) const
     {

@@ -113,6 +113,9 @@ public:
     /// Used only in tests
     ExtVM const& extVM() const { return *m_ext; }
 
+    /// Transfer log
+    void transfer_log(const Address& sender, const Address& recipient, const u256& amount);
+
 private:
     /// @returns false iff go() must be called (and thus a VM execution in required).
     bool createWithAddressFromNonceAndSender(Address const& _sender, u256 const& _endowment,

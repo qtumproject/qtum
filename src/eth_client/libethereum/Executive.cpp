@@ -183,6 +183,7 @@ bool Executive::call(CallParameters const& _p, u256 const& _gasPrice, Address co
     ////////////////////////////////////////////////
 
     // Transfer ether.
+    transfer_log(_p.senderAddress, _p.receiveAddress, _p.valueTransfer);
     m_s.transferBalance(_p.senderAddress, _p.receiveAddress, _p.valueTransfer);
     return !m_ext;
 }
@@ -248,6 +249,7 @@ bool Executive::executeCreate(Address const& _sender, u256 const& _endowment, u2
 
     // Transfer ether before deploying the code. This will also create new
     // account if it does not exist yet.
+    transfer_log(_sender, m_newAddress, _endowment);
     m_s.transferBalance(_sender, m_newAddress, _endowment);
 
     u256 newNonce = m_s.requireAccountStartNonce();
@@ -416,7 +418,7 @@ bool Executive::finalize()
 
     // Logs...
     if (m_ext)
-        m_logs = m_ext->sub.logs;
+        m_logs += m_ext->sub.logs;
 
     if (m_res) // Collect results
     {
@@ -436,4 +438,16 @@ void Executive::revert()
     // Set result address to the null one.
     m_newAddress = {};
     m_s.rollback(m_savepoint);
+
+    // Clear the logs
+    m_logs.clear();
+}
+
+void Executive::transfer_log(const Address& sender, const Address& recipient, const u256& amount)
+{
+    if (m_envInfo.number() < m_sealEngine.chainParams().amsterdamForkBlock) {
+        return;
+    }
+
+    ExtVM::emit_transfer_log(m_logs, sender, recipient, amount);
 }
