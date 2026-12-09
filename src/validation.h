@@ -101,7 +101,9 @@ static const uint64_t MINIMUM_GAS_LIMIT = 10000;
 
 static const uint64_t MEMPOOL_MIN_GAS_LIMIT = 22000;
 
-static const uint64_t ADD_DELEGATION_MIN_GAS_LIMIT = 2200000;
+static const uint64_t ADD_DELEGATION_MIN_GAS_LIMIT = 2750000;
+
+static const uint64_t DEFAULT_GAS_LIMIT_SET_DELEGATE = 3000000;
 
 static const bool DEFAULT_ADDRINDEX = false;
 static const bool DEFAULT_LOGEVENTS = false;

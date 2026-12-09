@@ -959,7 +959,7 @@ RPCHelpMan setdelegateforaddress()
     UniValue params(UniValue::VARR);
     UniValue contractaddress = HexStr(Params().GetConsensus().delegationsAddress);
     UniValue amount = 0;
-    UniValue gasLimit = !request.params[3].isNull() ? request.params[3] : DEFAULT_GAS_LIMIT_OP_CREATE;
+    UniValue gasLimit = !request.params[3].isNull() ? request.params[3] : DEFAULT_GAS_LIMIT_SET_DELEGATE;
     UniValue gasPrice = !request.params[4].isNull() ? request.params[4] : FormatMoney(nGasPrice);
     UniValue senderaddress = request.params[2];
     bool fPsbt=pwallet->IsWalletFlagSet(WALLET_FLAG_DISABLE_PRIVATE_KEYS);
