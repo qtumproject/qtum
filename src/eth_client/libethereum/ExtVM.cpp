@@ -6,6 +6,7 @@
 #include <boost/thread.hpp>
 #include <exception>
 #include <evmone/instructions_opcodes.hpp>
+#include <libevm/VMFace.h>
 
 using namespace dev;
 using namespace dev::eth;
@@ -236,7 +237,7 @@ void ExtVM::emit_transfer_log(LogEntries &logs, const Address& sender, const Add
 
     /// The ETH transfer log topic (EIP-7708): keccak256("Transfer(address,address,uint256)")
     static const h256 TRANSFER_EVENT_TOPIC {"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"};
-    h256s _topics = {TRANSFER_EVENT_TOPIC, h256(sender), h256(recipient)};
+    h256s _topics = {TRANSFER_EVENT_TOPIC, h256(fromAddress(sender)), h256(fromAddress(recipient))};
     h256 _data = h256(amount);
     logs.push_back(LogEntry(SystemAddress, _topics, _data.asBytes()));
 }

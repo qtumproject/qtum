@@ -445,7 +445,7 @@ void Executive::revert()
 
 void Executive::transfer_log(const Address& sender, const Address& recipient, const u256& amount)
 {
-    if (m_envInfo.number() < m_sealEngine.chainParams().amsterdamForkBlock) {
+    if (m_envInfo.number() <= m_sealEngine.chainParams().amsterdamForkBlock) {
         return;
     }
 
