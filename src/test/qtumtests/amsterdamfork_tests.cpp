@@ -6,7 +6,10 @@
 namespace AmsterdamTest{
 
 const dev::u256 GASLIMIT = dev::u256(500000);
+const dev::Address SENDERADDRESS = dev::Address("0101010101010101010101010101010101010101");
 const dev::h256 HASHTX = dev::h256(ParseHex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+const dev::h256 CONTRACT_CREATED_EVENT = dev::h256(ParseHex("d641201e1308e7b4cb8b04b78fc67dc6de9e05f8079b303185e5966247bf14c4"));
+const dev::h256 TRANSFER_EVENT = dev::h256(ParseHex("ddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"));
 
 std::vector<unsigned char> concat(
     const std::vector<unsigned char>& a,
@@ -177,6 +180,39 @@ BOOST_AUTO_TEST_CASE(transfer_log_after_fork){
     BOOST_CHECK(result.first[0].execRes.output.size() == 0);
     BOOST_CHECK(result.first[0].txRec.log().size() == 4);
 
+    // Check the deposit function transfer log
+    BOOST_CHECK(result.first[0].txRec.log()[0].address == dev::SystemAddress);
+    BOOST_CHECK(dev::h256(result.first[0].txRec.log()[0].data) == dev::h256(COIN));
+    BOOST_CHECK(result.first[0].txRec.log()[0].topics.size() == 3);
+    BOOST_CHECK(result.first[0].txRec.log()[0].topics[0] == TRANSFER_EVENT);
+    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[0].topics[1]) == SENDERADDRESS);
+    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[0].topics[2]) == proxy);
+
+    // Check the contract created event log
+    BOOST_CHECK(result.first[0].txRec.log()[1].address == proxy);
+    BOOST_CHECK(dev::h256(result.first[0].txRec.log()[1].data) == dev::h256(COIN));
+    BOOST_CHECK(result.first[0].txRec.log()[1].topics.size() == 3);
+    BOOST_CHECK(result.first[0].txRec.log()[1].topics[0] == CONTRACT_CREATED_EVENT);
+    dev::Address contractAddress = dev::right160(result.first[0].txRec.log()[1].topics[1]);
+    BOOST_CHECK(contractAddress != dev::ZeroAddress);
+    BOOST_CHECK(result.first[0].txRec.log()[1].topics[2] == dev::h256(0));
+
+    // Check the create contract transfer log
+    BOOST_CHECK(result.first[0].txRec.log()[2].address == dev::SystemAddress);
+    BOOST_CHECK(dev::h256(result.first[0].txRec.log()[2].data) == dev::h256(COIN));
+    BOOST_CHECK(result.first[0].txRec.log()[2].topics.size() == 3);
+    BOOST_CHECK(result.first[0].txRec.log()[2].topics[0] == TRANSFER_EVENT);
+    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[2].topics[1]) == proxy);
+    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[2].topics[2]) == contractAddress);
+
+    // Check the self-destruct contract transfer log
+    BOOST_CHECK(result.first[0].txRec.log()[3].address == dev::SystemAddress);
+    BOOST_CHECK(dev::h256(result.first[0].txRec.log()[3].data) == dev::h256(COIN));
+    BOOST_CHECK(result.first[0].txRec.log()[3].topics.size() == 3);
+    BOOST_CHECK(result.first[0].txRec.log()[3].topics[0] == TRANSFER_EVENT);
+    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[3].topics[1]) == contractAddress);
+    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[3].topics[2]) == SENDERADDRESS);
+
     // Check deposit, create funded
     BOOST_CHECK(result.first[1].execRes.excepted == dev::eth::TransactionException::CreateWithValue);
     BOOST_CHECK(result.first[1].execRes.gasUsed == 500000);
@@ -206,6 +242,14 @@ BOOST_AUTO_TEST_CASE(transfer_log_before_fork){
     BOOST_CHECK(result.first[0].execRes.gasUsed == 126735);
     BOOST_CHECK(result.first[0].execRes.output.size() == 0);
     BOOST_CHECK(result.first[0].txRec.log().size() == 1);
+
+    // Check the contract created event log
+    BOOST_CHECK(result.first[0].txRec.log()[0].address == proxy);
+    BOOST_CHECK(dev::h256(result.first[0].txRec.log()[0].data) == dev::h256(COIN));
+    BOOST_CHECK(result.first[0].txRec.log()[0].topics.size() == 3);
+    BOOST_CHECK(result.first[0].txRec.log()[0].topics[0] == CONTRACT_CREATED_EVENT);
+    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[0].topics[1]) != dev::ZeroAddress);
+    BOOST_CHECK(result.first[0].txRec.log()[0].topics[2] == dev::h256(0));
 
     // Check deposit, create funded
     BOOST_CHECK(result.first[1].execRes.excepted == dev::eth::TransactionException::CreateWithValue);
