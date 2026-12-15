@@ -19,7 +19,7 @@ class EVMC : public evmc::VM, public VMFace
 public:
     EVMC(evmc_vm* _vm, std::vector<std::pair<std::string, std::string>> const& _options) noexcept;
 
-    owning_bytes_ref exec(u256& io_gas, ExtVMFace& _ext, OnOpFunc const& _onOp) final;
+    owning_bytes_ref exec(u256& io_gas, u256& io_stateGas, ExtVMFace& _ext, OnOpFunc const& _onOp) final;
 };
 }  // namespace eth
 }  // namespace dev

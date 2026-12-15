@@ -44,9 +44,6 @@ evmc_revision toRevision(EVMSchedule const& _schedule) noexcept
         return EVMC_HOMESTEAD;
     return EVMC_FRONTIER;
 }
-
-/// The maximum allowed gas limit for a transaction (EIP-7825).
-constexpr auto MAX_TX_GAS_LIMIT = 0x1000000;  // 2**24
 }  // namespace
 
 EVMC::EVMC(evmc_vm* _vm, std::vector<std::pair<std::string, std::string>> const& _options) noexcept
@@ -75,7 +72,7 @@ EVMC::EVMC(evmc_vm* _vm, std::vector<std::pair<std::string, std::string>> const&
     }
 }
 
-owning_bytes_ref EVMC::exec(u256& io_gas, ExtVMFace& _ext, const OnOpFunc& _onOp)
+owning_bytes_ref EVMC::exec(u256& io_gas, u256& io_stateGas, ExtVMFace& _ext, const OnOpFunc& _onOp)
 {
     assert(_ext.envInfo().number() >= 0);
     assert(_ext.envInfo().timestamp() >= 0);
@@ -86,6 +83,7 @@ owning_bytes_ref EVMC::exec(u256& io_gas, ExtVMFace& _ext, const OnOpFunc& _onOp
     //       used for gas, block number and timestamp.
     (void)int64max;
     assert(io_gas <= int64max);
+    assert(io_stateGas <= int64max);
     assert(_ext.envInfo().gasLimit() <= int64max);
     assert(_ext.depth <= static_cast<size_t>(std::numeric_limits<int32_t>::max()));
 
@@ -95,7 +93,7 @@ owning_bytes_ref EVMC::exec(u256& io_gas, ExtVMFace& _ext, const OnOpFunc& _onOp
     evmc_call_kind kind = _ext.isCreate ? EVMC_CREATE : EVMC_CALL;
     uint32_t flags = _ext.staticCall ? EVMC_STATIC : 0;
     assert(flags != EVMC_STATIC || kind == EVMC_CALL);  // STATIC implies a CALL.
-    int64_t state_gas = mode >= EVMC_AMSTERDAM ? std::max(gas - MAX_TX_GAS_LIMIT, int64_t{0}) : 0;
+    int64_t state_gas = static_cast<int64_t>(io_stateGas);
     evmc_message msg = {kind, flags, static_cast<int32_t>(_ext.depth), gas, state_gas, toEvmC(_ext.myAddress),
         toEvmC(_ext.caller), _ext.data.data(), _ext.data.size(), toEvmC(_ext.value),
         toEvmC(_ext.myAddress), 0, 0};

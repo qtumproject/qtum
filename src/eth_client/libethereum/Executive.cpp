@@ -7,6 +7,7 @@
 #include "State.h"
 #include <libdevcore/CommonIO.h>
 #include <libevm/VMFactory.h>
+#include <algorithm>
 
 using namespace std;
 using namespace dev;
@@ -24,6 +25,9 @@ std::string dumpStorage(ExtVM const& _ext)
         o << showbase << hex << i.second.first << ": " << i.second.second << "\n";
     return o.str();
 };
+
+/// The maximum allowed gas limit for a transaction (EIP-7825).
+constexpr auto c_MaxTxGasLimit = 0x1000000;  // 2**24
 }  // namespace
 
 u256 Executive::gasUsed() const
@@ -88,6 +92,7 @@ void Executive::initialize(Transaction const& _transaction)
         }
         m_gasCost = (u256)gasCost;  // Convert back to 256-bit, safe now.
     }
+    m_stateGas = initialStateGas();
 }
 
 bool Executive::execute()
@@ -101,14 +106,14 @@ bool Executive::execute()
 
     assert(m_t.gas() >= (u256)m_baseGasRequired);
     if (m_t.isCreation())
-        return create(m_t.sender(), m_t.value(), m_t.gasPrice(), m_t.gas() - (u256)m_baseGasRequired, &m_t.data(), m_t.sender());
+        return create(m_t.sender(), m_t.value(), m_t.gasPrice(), m_t.gas() - (u256)m_baseGasRequired, m_stateGas, &m_t.data(), m_t.sender());
     else
-        return call(m_t.receiveAddress(), m_t.sender(), m_t.value(), m_t.gasPrice(), bytesConstRef(&m_t.data()), m_t.gas() - (u256)m_baseGasRequired);
+        return call(m_t.receiveAddress(), m_t.sender(), m_t.value(), m_t.gasPrice(), bytesConstRef(&m_t.data()), m_t.gas() - (u256)m_baseGasRequired, m_stateGas);
 }
 
-bool Executive::call(Address const& _receiveAddress, Address const& _senderAddress, u256 const& _value, u256 const& _gasPrice, bytesConstRef _data, u256 const& _gas)
+bool Executive::call(Address const& _receiveAddress, Address const& _senderAddress, u256 const& _value, u256 const& _gasPrice, bytesConstRef _data, u256 const& _gas, u256 const& _stateGas)
 {
-    CallParameters params{_senderAddress, _receiveAddress, _receiveAddress, _value, _value, _gas, _data, {}};
+    CallParameters params{_senderAddress, _receiveAddress, _receiveAddress, _value, _value, _gas, _stateGas, _data, {}};
     return call(params, _gasPrice, _senderAddress);
 }
 
@@ -183,46 +188,46 @@ bool Executive::call(CallParameters const& _p, u256 const& _gasPrice, Address co
     ////////////////////////////////////////////////
 
     // Transfer ether.
-    transfer_log(_p.senderAddress, _p.receiveAddress, _p.valueTransfer);
+    transferLog(_p.senderAddress, _p.receiveAddress, _p.valueTransfer);
     m_s.transferBalance(_p.senderAddress, _p.receiveAddress, _p.valueTransfer);
     return !m_ext;
 }
 
-bool Executive::create(Address const& _txSender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, bytesConstRef _init, Address const& _origin)
+bool Executive::create(Address const& _txSender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, u256 const& _stateGas, bytesConstRef _init, Address const& _origin)
 {
     // Contract will be created with the version corresponding to latest hard fork
     auto const latestVersion = m_sealEngine.evmSchedule(m_envInfo.number()).accountVersion;
     return createWithAddressFromNonceAndSender(
-        _txSender, _endowment, _gasPrice, _gas, _init, _origin, latestVersion);
+        _txSender, _endowment, _gasPrice, _gas,_stateGas,  _init, _origin, latestVersion);
 }
 
-bool Executive::createOpcode(Address const& _sender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, bytesConstRef _init, Address const& _origin, Address const& _recipient)
+bool Executive::createOpcode(Address const& _sender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, u256 const& _stateGas, bytesConstRef _init, Address const& _origin, Address const& _recipient)
 {
     m_newAddress = _recipient;
     // Contract will be created with the version equal to parent's version
     return executeCreate(
-        _sender, _endowment, _gasPrice, _gas, _init, _origin, m_s.version(_sender));
+        _sender, _endowment, _gasPrice, _gas, _stateGas, _init, _origin, m_s.version(_sender));
 }
 
 bool Executive::createWithAddressFromNonceAndSender(Address const& _sender, u256 const& _endowment,
-    u256 const& _gasPrice, u256 const& _gas, bytesConstRef _init, Address const& _origin,
+    u256 const& _gasPrice, u256 const& _gas, u256 const& _stateGas, bytesConstRef _init, Address const& _origin,
     u256 const& _version)
 {
     u256 nonce = m_s.getNonce(_sender);
     m_newAddress = right160(sha3(rlpList(_sender, nonce)));
-    return executeCreate(_sender, _endowment, _gasPrice, _gas, _init, _origin, _version);
+    return executeCreate(_sender, _endowment, _gasPrice, _gas, _stateGas, _init, _origin, _version);
 }
 
-bool Executive::create2Opcode(Address const& _sender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, bytesConstRef _init, Address const& _origin, Address const& _recipient)
+bool Executive::create2Opcode(Address const& _sender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, u256 const& _stateGas, bytesConstRef _init, Address const& _origin, Address const& _recipient)
 {
     m_newAddress = _recipient;
     // Contract will be created with the version equal to parent's version
     return executeCreate(
-        _sender, _endowment, _gasPrice, _gas, _init, _origin, m_s.version(_sender));
+        _sender, _endowment, _gasPrice, _gas, _stateGas, _init, _origin, m_s.version(_sender));
 }
 
 bool Executive::executeCreate(Address const& _sender, u256 const& _endowment, u256 const& _gasPrice,
-    u256 const& _gas, bytesConstRef _init, Address const& _origin, u256 const& _version)
+    u256 const& _gas, u256 const& _stateGas, bytesConstRef _init, Address const& _origin, u256 const& _version)
 {
     if (_sender != MaxAddress ||
         m_envInfo.number() < m_sealEngine.chainParams().experimentalForkBlock)  // EIP86
@@ -236,6 +241,7 @@ bool Executive::executeCreate(Address const& _sender, u256 const& _endowment, u2
     // we delete it explicitly if we decide we need to revert.
 
     m_gas = _gas;
+    m_stateGas = _stateGas;
     bool accountAlreadyExist = (m_s.addressHasCode(m_newAddress) || m_s.getNonce(m_newAddress) > 0);
     if (accountAlreadyExist)
     {
@@ -249,7 +255,7 @@ bool Executive::executeCreate(Address const& _sender, u256 const& _endowment, u2
 
     // Transfer ether before deploying the code. This will also create new
     // account if it does not exist yet.
-    transfer_log(_sender, m_newAddress, _endowment);
+    transferLog(_sender, m_newAddress, _endowment);
     m_s.transferBalance(_sender, m_newAddress, _endowment);
 
     u256 newNonce = m_s.requireAccountStartNonce();
@@ -303,7 +309,7 @@ bool Executive::go(OnOpFunc const& _onOp)
             auto vm = VMFactory::create();
             if (m_isCreation)
             {
-                auto out = vm->exec(m_gas, *m_ext, _onOp);
+                auto out = vm->exec(m_gas, m_stateGas, *m_ext, _onOp);
                 if (m_res)
                 {
                     m_res->gasForDeposit = m_gas;
@@ -336,7 +342,7 @@ bool Executive::go(OnOpFunc const& _onOp)
                 m_s.setCode(m_ext->myAddress, out.toVector(), m_ext->version);
             }
             else
-                m_output = vm->exec(m_gas, *m_ext, _onOp);
+                m_output = vm->exec(m_gas, m_stateGas, *m_ext, _onOp);
         }
         catch (RevertInstruction& _e)
         {
@@ -443,11 +449,19 @@ void Executive::revert()
     m_logs.clear();
 }
 
-void Executive::transfer_log(const Address& sender, const Address& recipient, const u256& amount)
+void Executive::transferLog(const Address& sender, const Address& recipient, const u256& amount)
 {
     if (m_envInfo.number() <= m_sealEngine.chainParams().amsterdamForkBlock) {
         return;
     }
 
     ExtVM::emit_transfer_log(m_logs, sender, recipient, amount);
+}
+
+u256 Executive::initialStateGas() const
+{
+    if (m_envInfo.number() <= m_sealEngine.chainParams().amsterdamForkBlock) {
+        return 0;
+    }
+    return std::max((int64_t)m_t.gas() - c_MaxTxGasLimit, int64_t{0});
 }

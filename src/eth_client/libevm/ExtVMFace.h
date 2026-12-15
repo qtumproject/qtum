@@ -105,7 +105,7 @@ struct CallParameters
 {
     CallParameters() = default;
     CallParameters(Address _senderAddress, Address _codeAddress, Address _receiveAddress,
-        u256 _valueTransfer, u256 _apparentValue, u256 _gas, bytesConstRef _data,
+        u256 _valueTransfer, u256 _apparentValue, u256 _gas, u256 _stateGas, bytesConstRef _data,
         OnOpFunc _onOpFunc)
       : senderAddress(_senderAddress),
         codeAddress(_codeAddress),
@@ -113,6 +113,7 @@ struct CallParameters
         valueTransfer(_valueTransfer),
         apparentValue(_apparentValue),
         gas(_gas),
+        stateGas(_stateGas),
         data(_data),
         onOp(_onOpFunc)
     {}
@@ -122,6 +123,7 @@ struct CallParameters
     u256 valueTransfer;
     u256 apparentValue;
     u256 gas;
+    u256 stateGas;
     bytesConstRef data;
     bool staticCall = false;
     OnOpFunc onOp;
@@ -249,7 +251,7 @@ public:
     }
 
     /// Create a new (contract) account.
-    virtual CreateResult create(u256, u256&, bytesConstRef, Instruction, Address, OnOpFunc const&) = 0;
+    virtual CreateResult create(u256, u256&, u256&, bytesConstRef, Instruction, Address, OnOpFunc const&) = 0;
 
     /// Make a new message call.
     virtual CallResult call(CallParameters&) = 0;
