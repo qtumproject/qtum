@@ -146,7 +146,7 @@ void ExtVM::setTransientStore(u256 _n, u256 _v)
     m_s.setTransientStorage(myAddress, _n, _v);
 }
 
-CreateResult ExtVM::create(u256 _endowment, u256& io_gas, u256& io_stateGas, bytesConstRef _code, Instruction _op, Address _recipient, OnOpFunc const& _onOp)
+CreateResult ExtVM::create(u256 _endowment, u256& io_gas, struct evmc_state_gas& io_stateGas, bytesConstRef _code, Instruction _op, Address _recipient, OnOpFunc const& _onOp)
 {
     Executive e{m_s, envInfo(), m_sealEngine, depth + 1};
     bool result = false;

@@ -58,6 +58,7 @@ std::ostream& operator<<(std::ostream& _out, TransactionException const& _er);
 struct ExecutionResult
 {
 	u256 gasUsed = 0;
+	u256 stateGasUsed = 0;
 	TransactionException excepted = TransactionException::Unknown;
 	Address newAddress;
 	bytes output;

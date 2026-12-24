@@ -59,7 +59,7 @@ public:
 	VMFace& operator=(VMFace const&) = delete;
 
 	/// VM implementation
-	virtual owning_bytes_ref exec(u256& io_gas, u256& io_stateGas, ExtVMFace& _ext, OnOpFunc const& _onOp) = 0;
+	virtual owning_bytes_ref exec(u256& io_gas, struct evmc_state_gas& io_stateGas, ExtVMFace& _ext, OnOpFunc const& _onOp) = 0;
 };
 
 /// Helpers:

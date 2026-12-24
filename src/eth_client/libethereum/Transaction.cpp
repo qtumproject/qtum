@@ -17,7 +17,7 @@ using namespace dev::eth;
 
 std::ostream& dev::eth::operator<<(std::ostream& _out, ExecutionResult const& _er)
 {
-	_out << "{" << _er.gasUsed << ", " << _er.newAddress << ", " << toHex(_er.output) << "}";
+	_out << "{" << _er.gasUsed << ", " << _er.stateGasUsed << ", " << _er.newAddress << ", " << toHex(_er.output) << "}";
 	return _out;
 }
 

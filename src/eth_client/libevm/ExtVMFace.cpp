@@ -294,7 +294,7 @@ evmc::bytes32 EvmCHost::get_block_hash(int64_t _number) const noexcept
 evmc::Result EvmCHost::create(evmc_message const& _msg) noexcept
 {
     u256 gas = _msg.gas;
-    u256 stateGas = _msg.state_gas;
+    struct evmc_state_gas stateGas = {.left = _msg.state_gas};
     u256 value = fromEvmC(_msg.value);
     bytesConstRef init = {_msg.input_data, _msg.input_size};
     Instruction opcode = _msg.kind == EVMC_CREATE ? OP_CREATE : OP_CREATE2;
@@ -310,7 +310,7 @@ evmc::Result EvmCHost::create(evmc_message const& _msg) noexcept
     evmc_result evmcResult = {};
     evmcResult.status_code = result.status;
     evmcResult.gas_left = static_cast<int64_t>(gas);
-    evmcResult.state_gas = {.left = static_cast<int64_t>(stateGas)};
+    evmcResult.state_gas = stateGas;
 
     if (result.status != EVMC_SUCCESS)
     {
@@ -360,7 +360,7 @@ evmc::Result EvmCHost::call(evmc_message const& _msg) noexcept
 
     CallParameters params;
     params.gas = _msg.gas;
-    params.stateGas = _msg.state_gas;
+    params.stateGas = {.left = _msg.state_gas};
     params.apparentValue = fromEvmC(_msg.value);
     params.valueTransfer = _msg.kind == EVMC_DELEGATECALL ? 0 : params.apparentValue;
     params.senderAddress = fromEvmC(_msg.sender);
@@ -374,7 +374,7 @@ evmc::Result EvmCHost::call(evmc_message const& _msg) noexcept
     evmc_result evmcResult = {};
     evmcResult.status_code = result.status;
     evmcResult.gas_left = static_cast<int64_t>(params.gas);
-    evmcResult.state_gas = {.left = static_cast<int64_t>(params.stateGas)};
+    evmcResult.state_gas = params.stateGas;
 
     // Pass the output to the EVM without a copy. The EVM will delete it
     // when finished with it.

@@ -72,7 +72,13 @@ EVMC::EVMC(evmc_vm* _vm, std::vector<std::pair<std::string, std::string>> const&
     }
 }
 
-owning_bytes_ref EVMC::exec(u256& io_gas, u256& io_stateGas, ExtVMFace& _ext, const OnOpFunc& _onOp)
+void updateGas(u256& io_gas, struct evmc_state_gas& io_stateGas, evmc::Result& r)
+{
+    io_gas = r.gas_left;
+    io_stateGas = {.left = r.state_gas.left, .spilled = io_stateGas.spilled + r.state_gas.spilled};
+}
+
+owning_bytes_ref EVMC::exec(u256& io_gas, struct evmc_state_gas& io_stateGas, ExtVMFace& _ext, const OnOpFunc& _onOp)
 {
     assert(_ext.envInfo().number() >= 0);
     assert(_ext.envInfo().timestamp() >= 0);
@@ -83,7 +89,8 @@ owning_bytes_ref EVMC::exec(u256& io_gas, u256& io_stateGas, ExtVMFace& _ext, co
     //       used for gas, block number and timestamp.
     (void)int64max;
     assert(io_gas <= int64max);
-    assert(io_stateGas <= int64max);
+    assert(io_stateGas.left <= int64max);
+    assert(io_stateGas.spilled <= int64max);
     assert(_ext.envInfo().gasLimit() <= int64max);
     assert(_ext.depth <= static_cast<size_t>(std::numeric_limits<int32_t>::max()));
 
@@ -93,7 +100,7 @@ owning_bytes_ref EVMC::exec(u256& io_gas, u256& io_stateGas, ExtVMFace& _ext, co
     evmc_call_kind kind = _ext.isCreate ? EVMC_CREATE : EVMC_CALL;
     uint32_t flags = _ext.staticCall ? EVMC_STATIC : 0;
     assert(flags != EVMC_STATIC || kind == EVMC_CALL);  // STATIC implies a CALL.
-    int64_t state_gas = static_cast<int64_t>(io_stateGas);
+    int64_t state_gas = static_cast<int64_t>(io_stateGas.left);
     evmc_message msg = {kind, flags, static_cast<int32_t>(_ext.depth), gas, state_gas, toEvmC(_ext.myAddress),
         toEvmC(_ext.caller), _ext.data.data(), _ext.data.size(), toEvmC(_ext.value),
         toEvmC(_ext.myAddress), 0, 0};
@@ -105,11 +112,11 @@ owning_bytes_ref EVMC::exec(u256& io_gas, u256& io_stateGas, ExtVMFace& _ext, co
     switch (r.status_code)
     {
     case EVMC_SUCCESS:
-        io_gas = r.gas_left;
+        updateGas(io_gas, io_stateGas, r);
         return output;
 
     case EVMC_REVERT:
-        io_gas = r.gas_left;
+        updateGas(io_gas, io_stateGas, r);
         throw RevertInstruction{std::move(output)};
 
     case EVMC_OUT_OF_GAS:

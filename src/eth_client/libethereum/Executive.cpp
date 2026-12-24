@@ -32,7 +32,12 @@ constexpr auto c_MaxTxGasLimit = 0x1000000;  // 2**24
 
 u256 Executive::gasUsed() const
 {
-    return m_t.gas() - m_gas;
+    return m_t.gas() - m_gas - m_stateGas.left;
+}
+
+u256 Executive::stateGasUsed() const
+{
+    return initialStateGas() - stateGas() + stateGasSpilled();
 }
 
 void Executive::accrueSubState(SubState& _parentContext)
@@ -92,7 +97,7 @@ void Executive::initialize(Transaction const& _transaction)
         }
         m_gasCost = (u256)gasCost;  // Convert back to 256-bit, safe now.
     }
-    m_stateGas = initialStateGas();
+    m_stateGas = {.left = (int64_t) initialStateGas()};
 }
 
 bool Executive::execute()
@@ -104,14 +109,14 @@ bool Executive::execute()
                          << m_t.gas() << " gas at " << formatBalance(m_t.gasPrice()) << ")";
     m_s.subBalance(m_t.sender(), m_gasCost);
 
-    assert(m_t.gas() >= (u256)m_baseGasRequired);
+    assert(initialGas() >= (u256)m_baseGasRequired);
     if (m_t.isCreation())
-        return create(m_t.sender(), m_t.value(), m_t.gasPrice(), m_t.gas() - (u256)m_baseGasRequired, m_stateGas, &m_t.data(), m_t.sender());
+        return create(m_t.sender(), m_t.value(), m_t.gasPrice(), initialGas() - (u256)m_baseGasRequired, m_stateGas, &m_t.data(), m_t.sender());
     else
-        return call(m_t.receiveAddress(), m_t.sender(), m_t.value(), m_t.gasPrice(), bytesConstRef(&m_t.data()), m_t.gas() - (u256)m_baseGasRequired, m_stateGas);
+        return call(m_t.receiveAddress(), m_t.sender(), m_t.value(), m_t.gasPrice(), bytesConstRef(&m_t.data()), initialGas() - (u256)m_baseGasRequired, m_stateGas);
 }
 
-bool Executive::call(Address const& _receiveAddress, Address const& _senderAddress, u256 const& _value, u256 const& _gasPrice, bytesConstRef _data, u256 const& _gas, u256 const& _stateGas)
+bool Executive::call(Address const& _receiveAddress, Address const& _senderAddress, u256 const& _value, u256 const& _gasPrice, bytesConstRef _data, u256 const& _gas, struct evmc_state_gas const& _stateGas)
 {
     CallParameters params{_senderAddress, _receiveAddress, _receiveAddress, _value, _value, _gas, _stateGas, _data, {}};
     return call(params, _gasPrice, _senderAddress);
@@ -154,6 +159,7 @@ bool Executive::call(CallParameters const& _p, u256 const& _gasPrice, Address co
         else
         {
             m_gas = (u256)(_p.gas - g);
+            m_stateGas = _p.stateGas;
             bytes output;
             bool success;
             tie(success, output) = m_sealEngine.executePrecompiled(_p.codeAddress, _p.data, m_envInfo.number());
@@ -162,6 +168,7 @@ bool Executive::call(CallParameters const& _p, u256 const& _gasPrice, Address co
             if (!success)
             {
                 m_gas = 0;
+                m_stateGas = {};
                 m_excepted = TransactionException::OutOfGas;
                 return true;	// true means no need to run go().
             }
@@ -170,6 +177,7 @@ bool Executive::call(CallParameters const& _p, u256 const& _gasPrice, Address co
     else
     {
         m_gas = _p.gas;
+        m_stateGas = _p.stateGas;
         if (m_s.addressHasCode(_p.codeAddress))
         {
             bytes const& c = m_s.code(_p.codeAddress);
@@ -193,7 +201,7 @@ bool Executive::call(CallParameters const& _p, u256 const& _gasPrice, Address co
     return !m_ext;
 }
 
-bool Executive::create(Address const& _txSender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, u256 const& _stateGas, bytesConstRef _init, Address const& _origin)
+bool Executive::create(Address const& _txSender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, struct evmc_state_gas const& _stateGas, bytesConstRef _init, Address const& _origin)
 {
     // Contract will be created with the version corresponding to latest hard fork
     auto const latestVersion = m_sealEngine.evmSchedule(m_envInfo.number()).accountVersion;
@@ -201,7 +209,7 @@ bool Executive::create(Address const& _txSender, u256 const& _endowment, u256 co
         _txSender, _endowment, _gasPrice, _gas,_stateGas,  _init, _origin, latestVersion);
 }
 
-bool Executive::createOpcode(Address const& _sender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, u256 const& _stateGas, bytesConstRef _init, Address const& _origin, Address const& _recipient)
+bool Executive::createOpcode(Address const& _sender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, struct evmc_state_gas const& _stateGas, bytesConstRef _init, Address const& _origin, Address const& _recipient)
 {
     m_newAddress = _recipient;
     // Contract will be created with the version equal to parent's version
@@ -210,7 +218,7 @@ bool Executive::createOpcode(Address const& _sender, u256 const& _endowment, u25
 }
 
 bool Executive::createWithAddressFromNonceAndSender(Address const& _sender, u256 const& _endowment,
-    u256 const& _gasPrice, u256 const& _gas, u256 const& _stateGas, bytesConstRef _init, Address const& _origin,
+    u256 const& _gasPrice, u256 const& _gas, struct evmc_state_gas const& _stateGas, bytesConstRef _init, Address const& _origin,
     u256 const& _version)
 {
     u256 nonce = m_s.getNonce(_sender);
@@ -218,7 +226,7 @@ bool Executive::createWithAddressFromNonceAndSender(Address const& _sender, u256
     return executeCreate(_sender, _endowment, _gasPrice, _gas, _stateGas, _init, _origin, _version);
 }
 
-bool Executive::create2Opcode(Address const& _sender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, u256 const& _stateGas, bytesConstRef _init, Address const& _origin, Address const& _recipient)
+bool Executive::create2Opcode(Address const& _sender, u256 const& _endowment, u256 const& _gasPrice, u256 const& _gas, struct evmc_state_gas const& _stateGas, bytesConstRef _init, Address const& _origin, Address const& _recipient)
 {
     m_newAddress = _recipient;
     // Contract will be created with the version equal to parent's version
@@ -227,7 +235,7 @@ bool Executive::create2Opcode(Address const& _sender, u256 const& _endowment, u2
 }
 
 bool Executive::executeCreate(Address const& _sender, u256 const& _endowment, u256 const& _gasPrice,
-    u256 const& _gas, u256 const& _stateGas, bytesConstRef _init, Address const& _origin, u256 const& _version)
+    u256 const& _gas, struct evmc_state_gas const& _stateGas, bytesConstRef _init, Address const& _origin, u256 const& _version)
 {
     if (_sender != MaxAddress ||
         m_envInfo.number() < m_sealEngine.chainParams().experimentalForkBlock)  // EIP86
@@ -247,6 +255,7 @@ bool Executive::executeCreate(Address const& _sender, u256 const& _endowment, u2
     {
         LOG(m_detailsLogger) << "Address already used: " << m_newAddress;
         m_gas = 0;
+        m_stateGas = {};
         m_excepted = TransactionException::AddressAlreadyUsed;
         revert();
         m_ext = {}; // cancel the _init execution if there are any scheduled.
@@ -354,6 +363,7 @@ bool Executive::go(OnOpFunc const& _onOp)
         {
             LOG(m_detailsLogger) << "Safe VM Exception. " << diagnostic_information(_e);
             m_gas = 0;
+            m_stateGas = {};
             m_excepted = toTransactionException(_e);
             revert();
         }
@@ -403,15 +413,15 @@ bool Executive::finalize()
 
         // Refunds must be applied before the miner gets the fees.
         assert(m_ext->sub.refunds >= 0);
-        int64_t maxRefund = (static_cast<int64_t>(m_t.gas()) - static_cast<int64_t>(m_gas)) / 2;
+        int64_t maxRefund = (static_cast<int64_t>(initialGas()) - static_cast<int64_t>(m_gas)) / 2;
         m_gas += min(maxRefund, m_ext->sub.refunds);
     }
 
     if (m_t)
     {
-        m_s.addBalance(m_t.sender(), m_gas * m_t.gasPrice());
+        m_s.addBalance(m_t.sender(), (m_gas + m_stateGas.left) * m_t.gasPrice());
 
-        u256 feesEarned = (m_t.gas() - m_gas) * m_t.gasPrice();
+        u256 feesEarned = (m_t.gas() - m_gas - m_stateGas.left) * m_t.gasPrice();
         m_s.addBalance(m_envInfo.author(), feesEarned);
     }
 
@@ -429,6 +439,7 @@ bool Executive::finalize()
     if (m_res) // Collect results
     {
         m_res->gasUsed = gasUsed();
+        m_res->stateGasUsed = stateGasUsed();
         m_res->excepted = m_excepted; // TODO: m_except is used only in ExtVM::call
         m_res->newAddress = m_newAddress;
         m_res->gasRefunded = m_ext ? m_ext->sub.refunds : 0;
@@ -456,6 +467,11 @@ void Executive::transferLog(const Address& sender, const Address& recipient, con
     }
 
     ExtVM::emit_transfer_log(m_logs, sender, recipient, amount);
+}
+
+u256 Executive::initialGas() const
+{
+    return m_t.gas() - initialStateGas();
 }
 
 u256 Executive::initialStateGas() const

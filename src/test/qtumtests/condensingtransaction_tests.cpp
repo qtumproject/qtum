@@ -367,7 +367,10 @@ BOOST_AUTO_TEST_CASE(condensingtransactionvoutlimit_tests){
     // bytecode used by the other tests. This test uses CREATE2, so install a
     // seal engine with Istanbul enabled.
     const CChainParams& chainparams = Params();
-    dev::eth::EVMConsensus evmConsensus(0);
+    dev::eth::EVMConsensus evmConsensus(0x7fffffff);
+    evmConsensus.QIP6Height = 0;
+    evmConsensus.QIP7Height = 0;
+    evmConsensus.nMuirGlacierHeight = 0;
     dev::eth::ChainParams cp(chainparams.EVMGenesisInfo(evmConsensus));
     globalSealEngine = std::unique_ptr<dev::eth::SealEngineFace>(cp.createSealEngine());
     globalSealEngine->setQtumSchedule(dev::eth::IstanbulSchedule);

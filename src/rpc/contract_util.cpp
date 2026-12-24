@@ -9,6 +9,7 @@ UniValue executionResultToJSON(const dev::eth::ExecutionResult& exRes)
 {
     UniValue result(UniValue::VOBJ);
     result.pushKV("gasUsed", CAmount(exRes.gasUsed));
+    result.pushKV("stateGasUsed", CAmount(exRes.stateGasUsed));
     std::stringstream ss;
     ss << exRes.excepted;
     result.pushKV("excepted", ss.str());
