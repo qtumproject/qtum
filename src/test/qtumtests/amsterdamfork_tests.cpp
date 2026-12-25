@@ -85,14 +85,204 @@ const std::vector<valtype> CODE = {
     valtype(ParseHex("e2f110fa")),
     // depositCreateFunded()
     valtype(ParseHex("cd63d3b2")),
+    // EIP-8037
+    /*
+    // SPDX-License-Identifier: MIT
+    pragma solidity ^0.8.20;
+
+    contract StateGasConsumer {
+        uint256 private nextSlot;
+        uint256 private nextSalt;
+
+        mapping(uint256 => uint256) private data;
+
+        // --------------------------------------------------
+        // Storage tests
+        // --------------------------------------------------
+
+        // Creates one new storage slot.
+        // State gas: 97,920
+        function createStorageEntry() external {
+            data[nextSlot++] = 1;
+        }
+
+        // Creates two new storage slots.
+        // State gas: 195,840
+        function createTwoStorageEntries() external {
+            data[nextSlot++] = 1;
+            data[nextSlot++] = 1;
+        }
+
+        // Creates a slot and clears it in the same transaction.
+        // Net state gas: 0
+        function createAndClearStorageEntry() external {
+            uint256 slot = nextSlot++;
+            data[slot] = 1;
+            delete data[slot];
+        }
+
+        // Creates a new storage slot and reverts.
+        // Net state gas: 0
+        function createStorageEntryAndRevert() external {
+            data[nextSlot++] = 1;
+            revert("Storage reverted");
+        }
+
+        // Creates a storage slot and catches the internal revert.
+        // Net state gas: 0
+        function createStorageEntryAndCatchRevert() external {
+            try this.createStorageEntryAndRevert() {
+                // Unreachable.
+            } catch {
+                // The internal call reverted.
+            }
+        }
+
+        // Creates storage entries across nested calls.
+        // The deepest call reverts, and each parent propagates the revert.
+        // Expected net state gas: 0.
+        function createStorageEntryAndNestedRevert() external {
+            try this.nestedStorageRevert(3) {
+                // Unreachable.
+            } catch {
+                // All nested state changes were reverted.
+            }
+        }
+
+        // Creates a storage entry and recursively calls itself.
+        // Reverts at the deepest level.
+        function nestedStorageRevert(uint256 depth) external {
+            data[nextSlot++] = 1;
+
+            if (depth == 0) {
+                revert("Nested storage revert");
+            }
+
+            this.nestedStorageRevert(depth - 1);
+        }
+
+        // Updates an existing nonzero slot.
+        // State gas: 0 (97,920 if the slot is initially zero)
+        function updateStorageEntry() external {
+            data[0] = data[0] + 1;
+        }
+
+        // Clears an existing slot.
+        // State gas: 0
+        function clearStorageEntry() external {
+            delete data[0];
+        }
+
+        // --------------------------------------------------
+        // Contract deployment
+        // --------------------------------------------------
+
+        // Creates a new contract using CREATE.
+        // State gas: 183,600 + 1,530 * deployed bytecode size.
+        function deployContract() external {
+            new StateGasChild();
+        }
+
+        // Creates a new contract using CREATE2.
+        // State gas: 183,600 + 1,530 * deployed bytecode size.
+        function deployContractCreate2() external {
+            new StateGasChild{
+                salt: bytes32(nextSalt++)
+            }();
+        }
+
+        // Deploys a new contract and transfers ETH to it.
+        // State gas: 183,600 + 1,530 * deployed bytecode size.
+        function deployContractAndSend() external payable {
+            StateGasChild child = new StateGasChild();
+
+            (bool success, ) = payable(address(child)).call{value: msg.value}("");
+            require(success, "ETH transfer failed");
+        }
+
+        // Deploys a new contract and reverts.
+        // Net state gas: 0
+        function deployContractAndRevert() external {
+            new StateGasChild();
+            revert("Deployment reverted");
+        }
+
+        // --------------------------------------------------
+        // SELFDESTRUCT
+        // --------------------------------------------------
+
+        // Creates and destroys a contract in one transaction.
+        // State gas: 183,600 + 1,530 * deployed bytecode size.
+        // SELFDESTRUCT does not refund state gas.
+        function createAndDestroyContract() external {
+            StateGasChild child = new StateGasChild();
+            child.destroy();
+        }
+    }
+
+    contract StateGasChild {
+        constructor() payable {}
+
+        // Accepts ETH transferred after deployment.
+        receive() external payable {}
+
+        function destroy() external {
+            selfdestruct(payable(msg.sender));
+        }
+    }
+    */
+    valtype(ParseHex("6080604052348015600e575f5ffd5b50610bec8061001c5f395ff3fe6080604052600436106100db575f3560e01c8063764745591161007e578063e7127ba111610058578063e7127ba1146101c1578063f6ba8af7146101d7578063f6f04b81146101ed578063f7643c2c14610203576100db565b8063764745591461016d5780638a3a598914610195578063d0ce6b7e146101ab576100db565b806333aebc0b116100ba57806333aebc0b14610121578063513c7ae81461013757806351ac7fbc146101415780636cd5c39b14610157576100db565b806217b859146100df57806309d8a338146100f557806312d94ef11461010b575b5f5ffd5b3480156100ea575f5ffd5b506100f3610219565b005b348015610100575f5ffd5b5061010961022f565b005b348015610116575f5ffd5b5061011f610275565b005b34801561012c575f5ffd5b506101356102aa565b005b61013f61030c565b005b34801561014c575f5ffd5b506101556103e1565b005b348015610162575f5ffd5b5061016b610468565b005b348015610178575f5ffd5b50610193600480360381019061018e91906107a4565b610491565b005b3480156101a0575f5ffd5b506101a9610573565b005b3480156101b6575f5ffd5b506101bf6105b8565b005b3480156101cc575f5ffd5b506101d5610611565b005b3480156101e2575f5ffd5b506101eb61063e565b005b3480156101f8575f5ffd5b506102016106a3565b005b34801561020e575f5ffd5b506102176106fb565b005b60025f5f81526020019081526020015f205f9055565b5f5f5f815480929190610241906107fc565b919050559050600160025f8381526020019081526020015f208190555060025f8281526020019081526020015f205f905550565b600160025f5f81526020019081526020015f20546102939190610843565b60025f5f81526020019081526020015f2081905550565b6040516102b690610761565b604051809103905ff0801580156102cf573d5f5f3e3d5ffd5b50506040517f08c379a0000000000000000000000000000000000000000000000000000000008152600401610303906108d0565b60405180910390fd5b5f60405161031990610761565b604051809103905ff080158015610332573d5f5f3e3d5ffd5b5090505f8173ffffffffffffffffffffffffffffffffffffffff163460405161035a9061091b565b5f6040518083038185875af1925050503d805f8114610394576040519150601f19603f3d011682016040523d82523d5f602084013e610399565b606091505b50509050806103dd576040517f08c379a00000000000000000000000000000000000000000000000000000000081526004016103d490610979565b60405180910390fd5b5050565b5f6040516103ee90610761565b604051809103905ff080158015610407573d5f5f3e3d5ffd5b5090508073ffffffffffffffffffffffffffffffffffffffff166383197ef06040518163ffffffff1660e01b81526004015f604051808303815f87803b15801561044f575f5ffd5b505af1158015610461573d5f5f3e3d5ffd5b5050505050565b60405161047490610761565b604051809103905ff08015801561048d573d5f5f3e3d5ffd5b5050565b600160025f5f5f8154809291906104a7906107fc565b9190505581526020019081526020015f20819055505f81036104fe576040517f08c379a00000000000000000000000000000000000000000000000000000000081526004016104f5906109e1565b60405180910390fd5b3073ffffffffffffffffffffffffffffffffffffffff16637647455960018361052791906109ff565b6040518263ffffffff1660e01b81526004016105439190610a41565b5f604051808303815f87803b15801561055a575f5ffd5b505af115801561056c573d5f5f3e3d5ffd5b5050505050565b60015f815480929190610585906107fc565b919050555f1b60405161059790610761565b8190604051809103905ff59050801580156105b4573d5f5f3e3d5ffd5b5050565b3073ffffffffffffffffffffffffffffffffffffffff1663f7643c2c6040518163ffffffff1660e01b81526004015f604051808303815f87803b1580156105fd575f5ffd5b505af192505050801561060e575060015b50565b600160025f5f5f815480929190610627906107fc565b9190505581526020019081526020015f2081905550565b3073ffffffffffffffffffffffffffffffffffffffff16637647455960036040518263ffffffff1660e01b81526004016106789190610a9c565b5f604051808303815f87803b15801561068f575f5ffd5b505af19250505080156106a0575060015b50565b600160025f5f5f8154809291906106b9906107fc565b9190505581526020019081526020015f2081905550600160025f5f5f8154809291906106e4906107fc565b9190505581526020019081526020015f2081905550565b600160025f5f5f815480929190610711906107fc565b9190505581526020019081526020015f20819055506040517f08c379a000000000000000000000000000000000000000000000000000000000815260040161075890610aff565b60405180910390fd5b609980610b1e83390190565b5f5ffd5b5f819050919050565b61078381610771565b811461078d575f5ffd5b50565b5f8135905061079e8161077a565b92915050565b5f602082840312156107b9576107b861076d565b5b5f6107c684828501610790565b91505092915050565b7f4e487b71000000000000000000000000000000000000000000000000000000005f52601160045260245ffd5b5f61080682610771565b91507fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff8203610838576108376107cf565b5b600182019050919050565b5f61084d82610771565b915061085883610771565b92508282019050808211156108705761086f6107cf565b5b92915050565b5f82825260208201905092915050565b7f4465706c6f796d656e74207265766572746564000000000000000000000000005f82015250565b5f6108ba601383610876565b91506108c582610886565b602082019050919050565b5f6020820190508181035f8301526108e7816108ae565b9050919050565b5f81905092915050565b50565b5f6109065f836108ee565b9150610911826108f8565b5f82019050919050565b5f610925826108fb565b9150819050919050565b7f455448207472616e73666572206661696c6564000000000000000000000000005f82015250565b5f610963601383610876565b915061096e8261092f565b602082019050919050565b5f6020820190508181035f83015261099081610957565b9050919050565b7f4e65737465642073746f726167652072657665727400000000000000000000005f82015250565b5f6109cb601583610876565b91506109d682610997565b602082019050919050565b5f6020820190508181035f8301526109f8816109bf565b9050919050565b5f610a0982610771565b9150610a1483610771565b9250828203905081811115610a2c57610a2b6107cf565b5b92915050565b610a3b81610771565b82525050565b5f602082019050610a545f830184610a32565b92915050565b5f819050919050565b5f819050919050565b5f610a86610a81610a7c84610a5a565b610a63565b610771565b9050919050565b610a9681610a6c565b82525050565b5f602082019050610aaf5f830184610a8d565b92915050565b7f53746f72616765207265766572746564000000000000000000000000000000005f82015250565b5f610ae9601083610876565b9150610af482610ab5565b602082019050919050565b5f6020820190508181035f830152610b1681610add565b905091905056fe6080604052608a80600f5f395ff3fe608060405260043610601e575f3560e01c806383197ef0146028576024565b36602457005b5f5ffd5b3480156032575f5ffd5b506039603b565b005b3373ffffffffffffffffffffffffffffffffffffffff16fffea2646970667358221220808bf82ca951992b44cf803401678ff9e5f5dfb21e4bd5834933f2840c96d91864736f6c63430008220033a26469706673582212203878db71b382d8e2578fa075b67464f7cd0de50b5b7ed35ecf299f802f6af34c64736f6c63430008220033")),
+    // createStorageEntry()
+    valtype(ParseHex("e7127ba1")),
+    // createTwoStorageEntries()
+    valtype(ParseHex("f6f04b81")),
+    // createAndClearStorageEntry()
+    valtype(ParseHex("09d8a338")),
+    // updateStorageEntry()
+    valtype(ParseHex("12d94ef1")),
+    // clearStorageEntry()
+    valtype(ParseHex("0017b859")),
+    // deployContract()
+    valtype(ParseHex("6cd5c39b")),
+    // deployContractCreate2()
+    valtype(ParseHex("8a3a5989")),
+    // createAndDestroyContract()
+    valtype(ParseHex("51ac7fbc")),
+    // deployContractAndSend()
+    valtype(ParseHex("513c7ae8")),
+    // createStorageEntryAndRevert()
+    valtype(ParseHex("f7643c2c")),
+    // createStorageEntryAndCatchRevert()
+    valtype(ParseHex("d0ce6b7e")),
+    // deployContractAndRevert()
+    valtype(ParseHex("33aebc0b")),
+    // createStorageEntryAndNestedRevert()
+    valtype(ParseHex("f6ba8af7")),
+    // nestedStorageRevert(3)
+    valtype(ParseHex("764745590000000000000000000000000000000000000000000000000000000000000003")),
 };
 
 // Codes IDs used to check that amsterdam fork is present
 enum class CodeID
 {
     transferLogContract = 0,
-    depositCreateEmptyThenFund,
-    depositCreateFunded,
+    logDepositCreateEmptyThenFund,
+    logDepositCreateFunded,
+    stateGasConsumerContract,
+    consumerCreateStorageEntry,
+    consumerCreateTwoStorageEntries,
+    consumerCreateAndClearStorageEntry,
+    consumerUpdateStorageEntry,
+    consumerClearStorageEntry,
+    consumerDeployContract,
+    consumerDeployContractCreate2,
+    consumerCreateAndDestroyContract,
+    consumerDeployContractAndSend,
+    consumerCreateStorageEntryAndRevert,
+    consumerCreateStorageEntryAndCatchRevert,
+    consumerDeployContractAndRevert,
+    consumerCreateStorageEntryAndNestedRevert,
+    consumerNestedStorageRevert
 };
 
 // Get the code identified by the ID
@@ -170,8 +360,8 @@ BOOST_AUTO_TEST_CASE(transfer_log_after_fork){
     // Create transfer log transactions
     dev::Address proxy = createQtumAddress(txs[0].getHashWith(), txs[0].getNVout());
     std::vector<QtumTransaction> txOsaka;
-    txOsaka.push_back(createQtumTransaction(getCode(CodeID::depositCreateEmptyThenFund), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
-    txOsaka.push_back(createQtumTransaction(getCode(CodeID::depositCreateFunded), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txOsaka.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateEmptyThenFund), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txOsaka.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateFunded), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
     result = executeBC(txOsaka, *m_node.chainman);
 
     // Check deposit, create empty contract, then fund
@@ -233,8 +423,8 @@ BOOST_AUTO_TEST_CASE(transfer_log_before_fork){
     // Create transfer log transactions
     dev::Address proxy = createQtumAddress(txs[0].getHashWith(), txs[0].getNVout());
     std::vector<QtumTransaction> txOsaka;
-    txOsaka.push_back(createQtumTransaction(getCode(CodeID::depositCreateEmptyThenFund), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
-    txOsaka.push_back(createQtumTransaction(getCode(CodeID::depositCreateFunded), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txOsaka.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateEmptyThenFund), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txOsaka.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateFunded), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
     result = executeBC(txOsaka, *m_node.chainman);
 
     // Check deposit, create empty contract, then fund
