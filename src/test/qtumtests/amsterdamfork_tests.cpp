@@ -5,7 +5,7 @@
 
 namespace AmsterdamTest{
 
-const dev::u256 GASLIMIT = dev::u256(500000);
+const dev::u256 GASLIMIT = dev::u256(1000000);
 const dev::Address SENDERADDRESS = dev::Address("0101010101010101010101010101010101010101");
 const dev::h256 HASHTX = dev::h256(ParseHex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
 const dev::h256 CONTRACT_CREATED_EVENT = dev::h256(ParseHex("d641201e1308e7b4cb8b04b78fc67dc6de9e05f8079b303185e5966247bf14c4"));
@@ -101,7 +101,7 @@ const std::vector<valtype> CODE = {
         // --------------------------------------------------
 
         // Creates one new storage slot.
-        // State gas: 97,920
+        // State gas: 97,920 (195,840 if the slot is initially zero)
         function createStorageEntry() external {
             data[nextSlot++] = 1;
         }
@@ -337,13 +337,13 @@ BOOST_FIXTURE_TEST_SUITE(amsterdamfork_tests, TestChain100Setup)
 BOOST_AUTO_TEST_CASE(max_code_size_after_fork){
     genesisLoading();
     createNewBlocks(this, 499);
-    BOOST_CHECK(globalSealEngine->getQtumSchedule().maxCodeSize == 0x10000);
+    BOOST_CHECK_EQUAL(globalSealEngine->getQtumSchedule().maxCodeSize, 0x10000);
 }
 
 BOOST_AUTO_TEST_CASE(max_code_size_before_fork){
     genesisLoading();
     createNewBlocks(this, 498);
-    BOOST_CHECK(globalSealEngine->getQtumSchedule().maxCodeSize == 0x6000);
+    BOOST_CHECK_EQUAL(globalSealEngine->getQtumSchedule().maxCodeSize, 0x6000);
 }
 
 BOOST_AUTO_TEST_CASE(transfer_log_after_fork){
@@ -355,58 +355,58 @@ BOOST_AUTO_TEST_CASE(transfer_log_after_fork){
     std::vector<QtumTransaction> txs;
     txs.push_back(createQtumTransaction(getCode(CodeID::transferLogContract), 0, GASLIMIT, dev::u256(1), ++hashTx, dev::Address()));
     auto result = executeBC(txs, *m_node.chainman);
-    BOOST_CHECK(result.first[0].execRes.excepted == dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
 
     // Create transfer log transactions
     dev::Address proxy = createQtumAddress(txs[0].getHashWith(), txs[0].getNVout());
-    std::vector<QtumTransaction> txOsaka;
-    txOsaka.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateEmptyThenFund), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
-    txOsaka.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateFunded), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
-    result = executeBC(txOsaka, *m_node.chainman);
+    std::vector<QtumTransaction> txAmsterdam;
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateEmptyThenFund), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateFunded), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    result = executeBC(txAmsterdam, *m_node.chainman);
 
     // Check deposit, create empty contract, then fund
-    BOOST_CHECK(result.first[0].execRes.excepted == dev::eth::TransactionException::None);
-    BOOST_CHECK(result.first[0].execRes.gasUsed == 293135);
-    BOOST_CHECK(result.first[0].execRes.output.size() == 0);
-    BOOST_CHECK(result.first[0].txRec.log().size() == 4);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.gasUsed, 293135);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.output.size(), 0);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log().size(), 4);
 
     // Check the deposit function transfer log
-    BOOST_CHECK(result.first[0].txRec.log()[0].address == dev::SystemAddress);
-    BOOST_CHECK(dev::h256(result.first[0].txRec.log()[0].data) == dev::h256(COIN));
-    BOOST_CHECK(result.first[0].txRec.log()[0].topics.size() == 3);
-    BOOST_CHECK(result.first[0].txRec.log()[0].topics[0] == TRANSFER_EVENT);
-    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[0].topics[1]) == SENDERADDRESS);
-    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[0].topics[2]) == proxy);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[0].address, dev::SystemAddress);
+    BOOST_CHECK_EQUAL(dev::h256(result.first[0].txRec.log()[0].data), dev::h256(COIN));
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[0].topics.size(), 3);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[0].topics[0], TRANSFER_EVENT);
+    BOOST_CHECK_EQUAL(dev::right160(result.first[0].txRec.log()[0].topics[1]), SENDERADDRESS);
+    BOOST_CHECK_EQUAL(dev::right160(result.first[0].txRec.log()[0].topics[2]), proxy);
 
     // Check the contract created event log
-    BOOST_CHECK(result.first[0].txRec.log()[1].address == proxy);
-    BOOST_CHECK(dev::h256(result.first[0].txRec.log()[1].data) == dev::h256(COIN));
-    BOOST_CHECK(result.first[0].txRec.log()[1].topics.size() == 3);
-    BOOST_CHECK(result.first[0].txRec.log()[1].topics[0] == CONTRACT_CREATED_EVENT);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[1].address, proxy);
+    BOOST_CHECK_EQUAL(dev::h256(result.first[0].txRec.log()[1].data), dev::h256(COIN));
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[1].topics.size(), 3);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[1].topics[0], CONTRACT_CREATED_EVENT);
     dev::Address contractAddress = dev::right160(result.first[0].txRec.log()[1].topics[1]);
     BOOST_CHECK(contractAddress != dev::ZeroAddress);
-    BOOST_CHECK(result.first[0].txRec.log()[1].topics[2] == dev::h256(0));
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[1].topics[2], dev::h256(0));
 
     // Check the create contract transfer log
-    BOOST_CHECK(result.first[0].txRec.log()[2].address == dev::SystemAddress);
-    BOOST_CHECK(dev::h256(result.first[0].txRec.log()[2].data) == dev::h256(COIN));
-    BOOST_CHECK(result.first[0].txRec.log()[2].topics.size() == 3);
-    BOOST_CHECK(result.first[0].txRec.log()[2].topics[0] == TRANSFER_EVENT);
-    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[2].topics[1]) == proxy);
-    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[2].topics[2]) == contractAddress);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[2].address, dev::SystemAddress);
+    BOOST_CHECK_EQUAL(dev::h256(result.first[0].txRec.log()[2].data), dev::h256(COIN));
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[2].topics.size(), 3);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[2].topics[0], TRANSFER_EVENT);
+    BOOST_CHECK_EQUAL(dev::right160(result.first[0].txRec.log()[2].topics[1]), proxy);
+    BOOST_CHECK_EQUAL(dev::right160(result.first[0].txRec.log()[2].topics[2]), contractAddress);
 
     // Check the self-destruct contract transfer log
-    BOOST_CHECK(result.first[0].txRec.log()[3].address == dev::SystemAddress);
-    BOOST_CHECK(dev::h256(result.first[0].txRec.log()[3].data) == dev::h256(COIN));
-    BOOST_CHECK(result.first[0].txRec.log()[3].topics.size() == 3);
-    BOOST_CHECK(result.first[0].txRec.log()[3].topics[0] == TRANSFER_EVENT);
-    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[3].topics[1]) == contractAddress);
-    BOOST_CHECK(dev::right160(result.first[0].txRec.log()[3].topics[2]) == SENDERADDRESS);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[3].address, dev::SystemAddress);
+    BOOST_CHECK_EQUAL(dev::h256(result.first[0].txRec.log()[3].data), dev::h256(COIN));
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[3].topics.size(), 3);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[3].topics[0], TRANSFER_EVENT);
+    BOOST_CHECK_EQUAL(dev::right160(result.first[0].txRec.log()[3].topics[1]), contractAddress);
+    BOOST_CHECK_EQUAL(dev::right160(result.first[0].txRec.log()[3].topics[2]), SENDERADDRESS);
 
     // Check deposit, create funded
-    BOOST_CHECK(result.first[1].execRes.excepted == dev::eth::TransactionException::CreateWithValue);
-    BOOST_CHECK(result.first[1].execRes.gasUsed == 500000);
-    BOOST_CHECK(result.first[1].execRes.output.size() == 0);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.excepted, dev::eth::TransactionException::CreateWithValue);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.gasUsed, GASLIMIT);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.output.size(), 0);
 }
 
 BOOST_AUTO_TEST_CASE(transfer_log_before_fork){
@@ -418,33 +418,291 @@ BOOST_AUTO_TEST_CASE(transfer_log_before_fork){
     std::vector<QtumTransaction> txs;
     txs.push_back(createQtumTransaction(getCode(CodeID::transferLogContract), 0, GASLIMIT, dev::u256(1), ++hashTx, dev::Address()));
     auto result = executeBC(txs, *m_node.chainman);
-    BOOST_CHECK(result.first[0].execRes.excepted == dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
 
     // Create transfer log transactions
     dev::Address proxy = createQtumAddress(txs[0].getHashWith(), txs[0].getNVout());
-    std::vector<QtumTransaction> txOsaka;
-    txOsaka.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateEmptyThenFund), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
-    txOsaka.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateFunded), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
-    result = executeBC(txOsaka, *m_node.chainman);
+    std::vector<QtumTransaction> txAmsterdam;
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateEmptyThenFund), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::logDepositCreateFunded), COIN, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    result = executeBC(txAmsterdam, *m_node.chainman);
 
     // Check deposit, create empty contract, then fund
-    BOOST_CHECK(result.first[0].execRes.excepted == dev::eth::TransactionException::None);
-    BOOST_CHECK(result.first[0].execRes.gasUsed == 126735);
-    BOOST_CHECK(result.first[0].execRes.output.size() == 0);
-    BOOST_CHECK(result.first[0].txRec.log().size() == 1);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.gasUsed, 126735);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.output.size(), 0);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log().size(), 1);
 
     // Check the contract created event log
-    BOOST_CHECK(result.first[0].txRec.log()[0].address == proxy);
-    BOOST_CHECK(dev::h256(result.first[0].txRec.log()[0].data) == dev::h256(COIN));
-    BOOST_CHECK(result.first[0].txRec.log()[0].topics.size() == 3);
-    BOOST_CHECK(result.first[0].txRec.log()[0].topics[0] == CONTRACT_CREATED_EVENT);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[0].address, proxy);
+    BOOST_CHECK_EQUAL(dev::h256(result.first[0].txRec.log()[0].data), dev::h256(COIN));
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[0].topics.size(), 3);
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[0].topics[0], CONTRACT_CREATED_EVENT);
     BOOST_CHECK(dev::right160(result.first[0].txRec.log()[0].topics[1]) != dev::ZeroAddress);
-    BOOST_CHECK(result.first[0].txRec.log()[0].topics[2] == dev::h256(0));
+    BOOST_CHECK_EQUAL(result.first[0].txRec.log()[0].topics[2], dev::h256(0));
 
     // Check deposit, create funded
-    BOOST_CHECK(result.first[1].execRes.excepted == dev::eth::TransactionException::CreateWithValue);
-    BOOST_CHECK(result.first[1].execRes.gasUsed == 500000);
-    BOOST_CHECK(result.first[1].execRes.output.size() == 0);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.excepted, dev::eth::TransactionException::CreateWithValue);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.gasUsed, GASLIMIT);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.output.size(), 0);
+}
+
+BOOST_AUTO_TEST_CASE(state_gas_after_fork){
+    genesisLoading();
+    createNewBlocks(this, 499);
+    dev::h256 hashTx(HASHTX);
+
+    // Create contract
+    std::vector<QtumTransaction> txs;
+    txs.push_back(createQtumTransaction(getCode(CodeID::stateGasConsumerContract), 0, GASLIMIT, dev::u256(1), ++hashTx, dev::Address()));
+    auto result = executeBC(txs, *m_node.chainman);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
+
+    // Create state gas transactions
+    dev::Address proxy = createQtumAddress(txs[0].getHashWith(), txs[0].getNVout());
+    std::vector<QtumTransaction> txAmsterdam;
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateStorageEntry), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateTwoStorageEntries), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateAndClearStorageEntry), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerUpdateStorageEntry), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerClearStorageEntry), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerDeployContract), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerDeployContractCreate2), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateAndDestroyContract), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerDeployContractAndSend), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateStorageEntryAndRevert), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateStorageEntryAndCatchRevert), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerDeployContractAndRevert), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateStorageEntryAndNestedRevert), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerNestedStorageRevert), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    result = executeBC(txAmsterdam, *m_node.chainman);
+
+    // Check create storage entry
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.gasUsed, 241607);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.stateGasUsed, 195840);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.output.size(), 0);
+
+    // Check create two storage entries
+    BOOST_CHECK_EQUAL(result.first[1].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.gasUsed, 254189);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.stateGasUsed, 195840);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.output.size(), 0);
+
+    // Check create and clear storage entry
+    BOOST_CHECK_EQUAL(result.first[2].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[2].execRes.gasUsed, 26787);
+    BOOST_CHECK_EQUAL(result.first[2].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[2].execRes.gasRefunded, 19200);
+    BOOST_CHECK_EQUAL(result.first[2].execRes.output.size(), 0);
+
+    // Check update storage entry
+    BOOST_CHECK_EQUAL(result.first[3].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[3].execRes.gasUsed, 33824);
+    BOOST_CHECK_EQUAL(result.first[3].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[3].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[3].execRes.output.size(), 0);
+
+    // Check clear storage entry
+    BOOST_CHECK_EQUAL(result.first[4].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[4].execRes.gasUsed, 28602);
+    BOOST_CHECK_EQUAL(result.first[4].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[4].execRes.gasRefunded, 4800);
+    BOOST_CHECK_EQUAL(result.first[4].execRes.output.size(), 0);
+
+    // Check deploy contract
+    BOOST_CHECK_EQUAL(result.first[5].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[5].execRes.gasUsed, 244698);
+    BOOST_CHECK_EQUAL(result.first[5].execRes.stateGasUsed, 183600);
+    BOOST_CHECK_EQUAL(result.first[5].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[5].execRes.output.size(), 0);
+
+    // Check deploy contract create2
+    BOOST_CHECK_EQUAL(result.first[6].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[6].execRes.gasUsed, 354972);
+    BOOST_CHECK_EQUAL(result.first[6].execRes.stateGasUsed, 281520);
+    BOOST_CHECK_EQUAL(result.first[6].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[6].execRes.output.size(), 0);
+
+    // Check create and destroy contract
+    BOOST_CHECK_EQUAL(result.first[7].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[7].execRes.gasUsed, 253234);
+    BOOST_CHECK_EQUAL(result.first[7].execRes.stateGasUsed, 183600);
+    BOOST_CHECK_EQUAL(result.first[7].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[7].execRes.output.size(), 0);
+
+    // Check deploy contract and send
+    BOOST_CHECK_EQUAL(result.first[8].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[8].execRes.gasUsed, 245095);
+    BOOST_CHECK_EQUAL(result.first[8].execRes.stateGasUsed, 183600);
+    BOOST_CHECK_EQUAL(result.first[8].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[8].execRes.output.size(), 0);
+
+    // Check create storage entry and revert
+    BOOST_CHECK_EQUAL(result.first[9].execRes.excepted, dev::eth::TransactionException::RevertInstruction);
+    BOOST_CHECK_EQUAL(result.first[9].execRes.gasUsed, 46118);
+    BOOST_CHECK_EQUAL(result.first[9].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[9].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[9].execRes.output.size(), 100);
+
+    // Check create storage entry and catch revert
+    BOOST_CHECK_EQUAL(result.first[10].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[10].execRes.gasUsed, 49664);
+    BOOST_CHECK_EQUAL(result.first[10].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[10].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[10].execRes.output.size(), 0);
+
+    // Check deploy contract and revert
+    BOOST_CHECK_EQUAL(result.first[11].execRes.excepted, dev::eth::TransactionException::RevertInstruction);
+    BOOST_CHECK_EQUAL(result.first[11].execRes.gasUsed, 61302);
+    BOOST_CHECK_EQUAL(result.first[11].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[11].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[11].execRes.output.size(), 100);
+
+    // Check create storage entry and nested revert
+    BOOST_CHECK_EQUAL(result.first[12].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[12].execRes.gasUsed, 97417);
+    BOOST_CHECK_EQUAL(result.first[12].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[12].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[12].execRes.output.size(), 0);
+
+    // Check nested storage revert
+    BOOST_CHECK_EQUAL(result.first[13].execRes.excepted, dev::eth::TransactionException::RevertInstruction);
+    BOOST_CHECK_EQUAL(result.first[13].execRes.gasUsed, 93756);
+    BOOST_CHECK_EQUAL(result.first[13].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[13].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[13].execRes.output.size(), 100);
+}
+
+BOOST_AUTO_TEST_CASE(state_gas_before_fork){
+    genesisLoading();
+    createNewBlocks(this, 498);
+    dev::h256 hashTx(HASHTX);
+
+    // Create contract
+    std::vector<QtumTransaction> txs;
+    txs.push_back(createQtumTransaction(getCode(CodeID::stateGasConsumerContract), 0, GASLIMIT, dev::u256(1), ++hashTx, dev::Address()));
+    auto result = executeBC(txs, *m_node.chainman);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
+
+    // Create state gas transactions
+    dev::Address proxy = createQtumAddress(txs[0].getHashWith(), txs[0].getNVout());
+    std::vector<QtumTransaction> txAmsterdam;
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateStorageEntry), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateTwoStorageEntries), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateAndClearStorageEntry), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerUpdateStorageEntry), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerClearStorageEntry), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerDeployContract), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerDeployContractCreate2), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateAndDestroyContract), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerDeployContractAndSend), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateStorageEntryAndRevert), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateStorageEntryAndCatchRevert), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerDeployContractAndRevert), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerCreateStorageEntryAndNestedRevert), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    txAmsterdam.push_back(createQtumTransaction(getCode(CodeID::consumerNestedStorageRevert), 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
+    result = executeBC(txAmsterdam, *m_node.chainman);
+
+    // Check create storage entry
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.gasUsed, 65667);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.output.size(), 0);
+
+    // Check create two storage entries
+    BOOST_CHECK_EQUAL(result.first[1].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.gasUsed, 71149);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.output.size(), 0);
+
+    // Check create and clear storage entry
+    BOOST_CHECK_EQUAL(result.first[2].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[2].execRes.gasUsed, 29587);
+    BOOST_CHECK_EQUAL(result.first[2].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[2].execRes.gasRefunded, 19200);
+    BOOST_CHECK_EQUAL(result.first[2].execRes.output.size(), 0);
+
+    // Check update storage entry
+    BOOST_CHECK_EQUAL(result.first[3].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[3].execRes.gasUsed, 26624);
+    BOOST_CHECK_EQUAL(result.first[3].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[3].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[3].execRes.output.size(), 0);
+
+    // Check clear storage entry
+    BOOST_CHECK_EQUAL(result.first[4].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[4].execRes.gasUsed, 21502);
+    BOOST_CHECK_EQUAL(result.first[4].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[4].execRes.gasRefunded, 4800);
+    BOOST_CHECK_EQUAL(result.first[4].execRes.output.size(), 0);
+
+    // Check deploy contract
+    BOOST_CHECK_EQUAL(result.first[5].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[5].execRes.gasUsed, 81098);
+    BOOST_CHECK_EQUAL(result.first[5].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[5].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[5].execRes.output.size(), 0);
+
+    // Check deploy contract create2
+    BOOST_CHECK_EQUAL(result.first[6].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[6].execRes.gasUsed, 103352);
+    BOOST_CHECK_EQUAL(result.first[6].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[6].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[6].execRes.output.size(), 0);
+
+    // Check create and destroy contract
+    BOOST_CHECK_EQUAL(result.first[7].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[7].execRes.gasUsed, 89134);
+    BOOST_CHECK_EQUAL(result.first[7].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[7].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[7].execRes.output.size(), 0);
+
+    // Check deploy contract and send
+    BOOST_CHECK_EQUAL(result.first[8].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[8].execRes.gasUsed, 81495);
+    BOOST_CHECK_EQUAL(result.first[8].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[8].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[8].execRes.output.size(), 0);
+
+    // Check create storage entry and revert
+    BOOST_CHECK_EQUAL(result.first[9].execRes.excepted, dev::eth::TransactionException::RevertInstruction);
+    BOOST_CHECK_EQUAL(result.first[9].execRes.gasUsed, 48918);
+    BOOST_CHECK_EQUAL(result.first[9].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[9].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[9].execRes.output.size(), 100);
+
+    // Check create storage entry and catch revert
+    BOOST_CHECK_EQUAL(result.first[10].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[10].execRes.gasUsed, 51964);
+    BOOST_CHECK_EQUAL(result.first[10].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[10].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[10].execRes.output.size(), 0);
+
+    // Check deploy contract and revert
+    BOOST_CHECK_EQUAL(result.first[11].execRes.excepted, dev::eth::TransactionException::RevertInstruction);
+    BOOST_CHECK_EQUAL(result.first[11].execRes.gasUsed, 81302);
+    BOOST_CHECK_EQUAL(result.first[11].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[11].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[11].execRes.output.size(), 100);
+
+    // Check create storage entry and nested revert
+    BOOST_CHECK_EQUAL(result.first[12].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[12].execRes.gasUsed, 129417);
+    BOOST_CHECK_EQUAL(result.first[12].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[12].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[12].execRes.output.size(), 0);
+
+    // Check nested storage revert
+    BOOST_CHECK_EQUAL(result.first[13].execRes.excepted, dev::eth::TransactionException::RevertInstruction);
+    BOOST_CHECK_EQUAL(result.first[13].execRes.gasUsed, 126256);
+    BOOST_CHECK_EQUAL(result.first[13].execRes.stateGasUsed, 0);
+    BOOST_CHECK_EQUAL(result.first[13].execRes.gasRefunded, 0);
+    BOOST_CHECK_EQUAL(result.first[13].execRes.output.size(), 100);
 }
 
 BOOST_AUTO_TEST_CASE(empty_test_after_fork){
