@@ -122,6 +122,7 @@ CallResult ExtVM::call(CallParameters& _p)
         e.accrueSubState(sub);
     }
     _p.gas = e.gas();
+    _p.stateGas = e.stateGas();
 
     return {transactionExceptionToEvmcStatusCode(e.getException()), e.takeOutput()};
 }
@@ -167,6 +168,7 @@ CreateResult ExtVM::create(u256 _endowment, u256& io_gas, struct evmc_state_gas&
         e.accrueSubState(sub);
     }
     io_gas = e.gas();
+    io_stateGas = e.stateGas();
 
     return {transactionExceptionToEvmcStatusCode(e.getException()), e.takeOutput(), e.newAddress()};
 }

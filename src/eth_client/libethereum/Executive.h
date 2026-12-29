@@ -102,7 +102,10 @@ public:
     u256 gas() const { return m_gas; }
 
     /// @returns state gas remaining after the transaction/operation. Valid after the transaction has been executed.
-    u256 stateGas() const { return m_stateGas.left; }
+    struct evmc_state_gas stateGas() const { return m_stateGas; }
+
+    /// @returns state gas remaining after the transaction/operation. Valid after the transaction has been executed.
+    u256 stateGasLeft() const { return m_stateGas.left; }
 
     /// @returns state gas spilled over gas used after the transaction/operation. Valid after the transaction has been executed.
     u256 stateGasSpilled() const { return m_stateGas.spilled; }

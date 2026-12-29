@@ -81,6 +81,7 @@ struct EVMSchedule
     unsigned selfdestructGas = 0;
     unsigned blockhashGas = 20;
     unsigned maxCodeSize = unsigned(-1);
+    unsigned costPerStateByte = 0;
 
     boost::optional<u256> blockRewardOverwrite;
 
@@ -238,6 +239,7 @@ static const EVMSchedule AmsterdamSchedule = [] {
     EVMSchedule schedule = OsakaSchedule;
     // Amsterdam revision
     schedule.eip8037Mode = true;
+    schedule.costPerStateByte = 1530;
     // EIP-7954 64KiB
     schedule.maxCodeSize = 0x10000;
 

@@ -8,6 +8,7 @@
 #include <libdevcore/CommonIO.h>
 #include <libevm/VMFactory.h>
 #include <algorithm>
+#include <evmone/state_gas.hpp>
 
 using namespace std;
 using namespace dev;
@@ -37,7 +38,7 @@ u256 Executive::gasUsed() const
 
 u256 Executive::stateGasUsed() const
 {
-    return initialStateGas() - stateGas() + stateGasSpilled();
+    return initialStateGas() - stateGasLeft() + stateGasSpilled();
 }
 
 void Executive::accrueSubState(SubState& _parentContext)
@@ -305,6 +306,23 @@ OnOpFunc Executive::simpleTrace()
     };
 }
 
+// The code deposit splits into an execution-gas and a state-gas component (EIP-8037).
+bool codeDepositSplit(u256& gas, struct evmc_state_gas& stateGas, const size_t& codeSize, const unsigned& costPerStateByte)
+{
+    int64_t gas_left = (uint64_t)gas;
+    struct evmone::StateGas state_gas{stateGas};
+    const auto execution_cost = 6 * ((codeSize + 31) / 32);
+    const auto state_cost = codeSize * costPerStateByte;
+    gas_left -= execution_cost;
+
+    if (gas_left < 0 || !state_gas.charge(gas_left, state_cost))
+        return false;
+
+    gas = gas_left;
+    stateGas = state_gas;
+    return true;
+}
+
 bool Executive::go(OnOpFunc const& _onOp)
 {
     if (m_ext)
@@ -328,11 +346,17 @@ bool Executive::go(OnOpFunc const& _onOp)
                     BOOST_THROW_EXCEPTION(OutOfGas());
                 else if(m_ext->evmSchedule().eip1559Mode && out.size() > 0 && out[0] == 0xEF)
                     BOOST_THROW_EXCEPTION(InvalidCode());
-                else if (out.size() * m_ext->evmSchedule().createDataGas <= m_gas)
+                else if (!m_ext->evmSchedule().eip8037Mode && out.size() * m_ext->evmSchedule().createDataGas <= m_gas)
                 {
                     if (m_res)
                         m_res->codeDeposit = CodeDeposit::Success;
                     m_gas -= out.size() * m_ext->evmSchedule().createDataGas;
+                    m_s.createdContracts().push_back({m_newAddress, out.toVector()});
+                }
+                else if (m_ext->evmSchedule().eip8037Mode && codeDepositSplit(m_gas, m_stateGas, out.size(), m_ext->evmSchedule().costPerStateByte))
+                {
+                    if (m_res)
+                        m_res->codeDeposit = CodeDeposit::Success;
                     m_s.createdContracts().push_back({m_newAddress, out.toVector()});
                 }
                 else
