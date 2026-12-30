@@ -198,9 +198,31 @@ void TransactionBase::checkChainId(uint64_t _chainId) const
         BOOST_THROW_EXCEPTION(InvalidSignature());
 }
 
-int64_t TransactionBase::baseGasRequired(bool _contractCreation, bytesConstRef _data, EVMSchedule const& _es)
+int64_t TransactionBase::baseGasRequired(bool _contractCreation, bool _hasValue, bool _selfTransfer, bytesConstRef _data, EVMSchedule const& _es)
 {
-    int64_t g = _contractCreation ? _es.txCreateGas : _es.txGas;
+    int64_t g = 0;
+    if (_es.eip8037Mode) {
+        // EIP-2780: Resource-Based Intrinsic Transaction Gas.
+        g = _es.txBaseCost;
+
+        if (_contractCreation) {
+            g += _es.createAccess;
+        }
+        else if (!_selfTransfer) {
+            g += _es.coldAccountAccess;
+
+            if (_hasValue)
+                g += _es.txValueCost;
+        }
+
+        // Contract creation initcode word cost (EIP-3860).
+        if (_contractCreation) {
+            g += _es.initcodeWordCost * ((_data.size() + 31) / 32);
+        }
+    }
+    else {
+        g = _contractCreation ? _es.txCreateGas : _es.txGas;
+    }
 
     // Calculate the cost of input data.
     // No risk of overflow by using int64 as long as txDataNonZeroGas is quite small

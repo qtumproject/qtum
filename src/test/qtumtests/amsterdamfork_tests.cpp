@@ -356,7 +356,7 @@ BOOST_AUTO_TEST_CASE(transfer_log_after_fork){
     txs.push_back(createQtumTransaction(getCode(CodeID::transferLogContract), 0, GASLIMIT, dev::u256(1), ++hashTx, dev::Address()));
     auto result = executeBC(txs, *m_node.chainman);
     BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[0].execRes.gasUsed, 2539876);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.gasUsed, 2510980);
     BOOST_CHECK_EQUAL(result.first[0].execRes.output.size(), 1609);
 
     // Create transfer log transactions
@@ -461,7 +461,7 @@ BOOST_AUTO_TEST_CASE(state_gas_after_fork){
     txs.push_back(createQtumTransaction(getCode(CodeID::stateGasConsumerContract), 0, GASLIMIT, dev::u256(1), ++hashTx, dev::Address()));
     auto result = executeBC(txs, *m_node.chainman);
     BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[0].execRes.gasUsed, 4770347);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.gasUsed, 4741541);
     BOOST_CHECK_EQUAL(result.first[0].execRes.stateGasUsed, 4669560);
     BOOST_CHECK_EQUAL(result.first[0].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[0].execRes.output.size(), 3052);
@@ -487,98 +487,98 @@ BOOST_AUTO_TEST_CASE(state_gas_after_fork){
 
     // Check create storage entry
     BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[0].execRes.gasUsed, 241607);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.gasUsed, 235607);
     BOOST_CHECK_EQUAL(result.first[0].execRes.stateGasUsed, 195840);
     BOOST_CHECK_EQUAL(result.first[0].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[0].execRes.output.size(), 0);
 
     // Check create two storage entries
     BOOST_CHECK_EQUAL(result.first[1].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[1].execRes.gasUsed, 254189);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.gasUsed, 248189);
     BOOST_CHECK_EQUAL(result.first[1].execRes.stateGasUsed, 195840);
     BOOST_CHECK_EQUAL(result.first[1].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[1].execRes.output.size(), 0);
 
     // Check create and clear storage entry
     BOOST_CHECK_EQUAL(result.first[2].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[2].execRes.gasUsed, 26787);
+    BOOST_CHECK_EQUAL(result.first[2].execRes.gasUsed, 20787);
     BOOST_CHECK_EQUAL(result.first[2].execRes.stateGasUsed, 0);
     BOOST_CHECK_EQUAL(result.first[2].execRes.gasRefunded, 19200);
     BOOST_CHECK_EQUAL(result.first[2].execRes.output.size(), 0);
 
     // Check update storage entry
     BOOST_CHECK_EQUAL(result.first[3].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[3].execRes.gasUsed, 33824);
+    BOOST_CHECK_EQUAL(result.first[3].execRes.gasUsed, 27824);
     BOOST_CHECK_EQUAL(result.first[3].execRes.stateGasUsed, 0);
     BOOST_CHECK_EQUAL(result.first[3].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[3].execRes.output.size(), 0);
 
     // Check clear storage entry
     BOOST_CHECK_EQUAL(result.first[4].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[4].execRes.gasUsed, 28602);
+    BOOST_CHECK_EQUAL(result.first[4].execRes.gasUsed, 22602);
     BOOST_CHECK_EQUAL(result.first[4].execRes.stateGasUsed, 0);
     BOOST_CHECK_EQUAL(result.first[4].execRes.gasRefunded, 4800);
     BOOST_CHECK_EQUAL(result.first[4].execRes.output.size(), 0);
 
     // Check deploy contract
     BOOST_CHECK_EQUAL(result.first[5].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[5].execRes.gasUsed, 428268);
+    BOOST_CHECK_EQUAL(result.first[5].execRes.gasUsed, 422268);
     BOOST_CHECK_EQUAL(result.first[5].execRes.stateGasUsed, 394740);
     BOOST_CHECK_EQUAL(result.first[5].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[5].execRes.output.size(), 0);
 
     // Check deploy contract create2
     BOOST_CHECK_EQUAL(result.first[6].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[6].execRes.gasUsed, 538542);
+    BOOST_CHECK_EQUAL(result.first[6].execRes.gasUsed, 532542);
     BOOST_CHECK_EQUAL(result.first[6].execRes.stateGasUsed, 492660);
     BOOST_CHECK_EQUAL(result.first[6].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[6].execRes.output.size(), 0);
 
     // Check create and destroy contract
     BOOST_CHECK_EQUAL(result.first[7].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[7].execRes.gasUsed, 436804);
+    BOOST_CHECK_EQUAL(result.first[7].execRes.gasUsed, 430804);
     BOOST_CHECK_EQUAL(result.first[7].execRes.stateGasUsed, 394740);
     BOOST_CHECK_EQUAL(result.first[7].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[7].execRes.output.size(), 0);
 
     // Check deploy contract and send
     BOOST_CHECK_EQUAL(result.first[8].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[8].execRes.gasUsed, 428665);
+    BOOST_CHECK_EQUAL(result.first[8].execRes.gasUsed, 422665);
     BOOST_CHECK_EQUAL(result.first[8].execRes.stateGasUsed, 394740);
     BOOST_CHECK_EQUAL(result.first[8].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[8].execRes.output.size(), 0);
 
     // Check create storage entry and revert
     BOOST_CHECK_EQUAL(result.first[9].execRes.excepted, dev::eth::TransactionException::RevertInstruction);
-    BOOST_CHECK_EQUAL(result.first[9].execRes.gasUsed, 46118);
+    BOOST_CHECK_EQUAL(result.first[9].execRes.gasUsed, 40118);
     BOOST_CHECK_EQUAL(result.first[9].execRes.stateGasUsed, 0);
     BOOST_CHECK_EQUAL(result.first[9].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[9].execRes.output.size(), 100);
 
     // Check create storage entry and catch revert
     BOOST_CHECK_EQUAL(result.first[10].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[10].execRes.gasUsed, 49664);
+    BOOST_CHECK_EQUAL(result.first[10].execRes.gasUsed, 43664);
     BOOST_CHECK_EQUAL(result.first[10].execRes.stateGasUsed, 0);
     BOOST_CHECK_EQUAL(result.first[10].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[10].execRes.output.size(), 0);
 
     // Check deploy contract and revert
     BOOST_CHECK_EQUAL(result.first[11].execRes.excepted, dev::eth::TransactionException::RevertInstruction);
-    BOOST_CHECK_EQUAL(result.first[11].execRes.gasUsed, 33732);
+    BOOST_CHECK_EQUAL(result.first[11].execRes.gasUsed, 27732);
     BOOST_CHECK_EQUAL(result.first[11].execRes.stateGasUsed, 0);
     BOOST_CHECK_EQUAL(result.first[11].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[11].execRes.output.size(), 100);
 
     // Check create storage entry and nested revert
     BOOST_CHECK_EQUAL(result.first[12].execRes.excepted, dev::eth::TransactionException::None);
-    BOOST_CHECK_EQUAL(result.first[12].execRes.gasUsed, 97417);
+    BOOST_CHECK_EQUAL(result.first[12].execRes.gasUsed, 91417);
     BOOST_CHECK_EQUAL(result.first[12].execRes.stateGasUsed, 0);
     BOOST_CHECK_EQUAL(result.first[12].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[12].execRes.output.size(), 0);
 
     // Check nested storage revert
     BOOST_CHECK_EQUAL(result.first[13].execRes.excepted, dev::eth::TransactionException::RevertInstruction);
-    BOOST_CHECK_EQUAL(result.first[13].execRes.gasUsed, 93756);
+    BOOST_CHECK_EQUAL(result.first[13].execRes.gasUsed, 87756);
     BOOST_CHECK_EQUAL(result.first[13].execRes.stateGasUsed, 0);
     BOOST_CHECK_EQUAL(result.first[13].execRes.gasRefunded, 0);
     BOOST_CHECK_EQUAL(result.first[13].execRes.output.size(), 100);

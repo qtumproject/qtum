@@ -134,6 +134,12 @@ public:
 
     /// @returns true if the transaction uses EIP155 replay protection
     bool isReplayProtected() const { return o_has_value(m_chainId); }
+ 
+    /// @returns true if the transaction has ETH value
+    bool hasValue() const { return value() != 0; }
+
+    /// @returns true if the transaction do self transfer
+    bool selfTransfer() const { return isCreation() ? false : from() == to(); }
 
     /// @returns the signature of the transaction (the signature has the sender encoded in it)
     /// @throws TransactionIsUnsigned if signature was not initialized
@@ -146,10 +152,10 @@ public:
     void sign(Secret const& _priv);			///< Sign the transaction.
 
     /// @returns amount of gas required for the basic payment.
-    int64_t baseGasRequired(EVMSchedule const& _es) const { return baseGasRequired(isCreation(), &m_data, _es); }
+    int64_t baseGasRequired(EVMSchedule const& _es) const { return baseGasRequired(isCreation(), hasValue(), selfTransfer(), &m_data, _es); }
 
     /// Get the fee associated for a transaction with the given data.
-    static int64_t baseGasRequired(bool _contractCreation, bytesConstRef _data, EVMSchedule const& _es);
+    static int64_t baseGasRequired(bool _contractCreation, bool _hasValue, bool _selfTransfer, bytesConstRef _data, EVMSchedule const& _es);
 
 protected:
     /// Type of transaction.

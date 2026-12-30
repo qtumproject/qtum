@@ -82,6 +82,11 @@ struct EVMSchedule
     unsigned blockhashGas = 20;
     unsigned maxCodeSize = unsigned(-1);
     unsigned costPerStateByte = 0;
+    unsigned initcodeWordCost = 0;
+    unsigned txBaseCost = 0;
+    unsigned coldAccountAccess = 0;
+    unsigned txValueCost = 0;
+    unsigned createAccess = 0;
 
     boost::optional<u256> blockRewardOverwrite;
 
@@ -240,6 +245,13 @@ static const EVMSchedule AmsterdamSchedule = [] {
     // Amsterdam revision
     schedule.eip8037Mode = true;
     schedule.costPerStateByte = 1530;
+    // EIP-3860
+    schedule.initcodeWordCost = 2;
+    // EIP-2780
+    schedule.txBaseCost = 12000;
+    schedule.coldAccountAccess = 3000;
+    schedule.txValueCost = 6000;
+    schedule.createAccess = 12000;
     // EIP-7954 64KiB
     schedule.maxCodeSize = 0x10000;
 

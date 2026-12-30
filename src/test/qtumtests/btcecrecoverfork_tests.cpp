@@ -5,7 +5,7 @@
 
 namespace BtcEcrecoverTest{
 
-const dev::u256 GASLIMIT = dev::u256(500000);
+const dev::u256 GASLIMIT = dev::u256(1200000);
 const dev::h256 HASHTX = dev::h256(ParseHex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
 
 // Contract for btc_ecrecover check
@@ -109,7 +109,8 @@ BOOST_AUTO_TEST_CASE(checking_btcecrecover_after_fork){
     // Create contract
     std::vector<QtumTransaction> txs;
     txs.push_back(createQtumTransaction(CODE[0], 0, GASLIMIT, dev::u256(1), hashTx, dev::Address()));
-    executeBC(txs, *m_node.chainman);
+    auto result = executeBC(txs, *m_node.chainman);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
 
     // Call btc_ecrecover
     dev::Address proxy = createQtumAddress(txs[0].getHashWith(), txs[0].getNVout());
@@ -120,7 +121,11 @@ BOOST_AUTO_TEST_CASE(checking_btcecrecover_after_fork){
     txBtcEcrecover.push_back(createQtumTransaction(CODE[4], 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
 
     // Execute contracts
-    auto result = executeBC(txBtcEcrecover, *m_node.chainman);
+    result = executeBC(txBtcEcrecover, *m_node.chainman);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[2].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[3].execRes.excepted, dev::eth::TransactionException::None);
 
     // Check results
     dev::bytes output = parseOutput(result.first[0].execRes.output);
@@ -143,7 +148,8 @@ BOOST_AUTO_TEST_CASE(checking_btcecrecover_before_fork){
     // Create contract
     std::vector<QtumTransaction> txs;
     txs.push_back(createQtumTransaction(CODE[0], 0, GASLIMIT, dev::u256(1), hashTx, dev::Address()));
-    executeBC(txs, *m_node.chainman);
+    auto result = executeBC(txs, *m_node.chainman);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
 
     // Call btc_ecrecover
     dev::Address proxy = createQtumAddress(txs[0].getHashWith(), txs[0].getNVout());
@@ -154,7 +160,11 @@ BOOST_AUTO_TEST_CASE(checking_btcecrecover_before_fork){
     txBtcEcrecover.push_back(createQtumTransaction(CODE[4], 0, GASLIMIT, dev::u256(1), ++hashTx, proxy));
 
      // Execute contracts
-    auto result = executeBC(txBtcEcrecover, *m_node.chainman);
+    result = executeBC(txBtcEcrecover, *m_node.chainman);
+    BOOST_CHECK_EQUAL(result.first[0].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[1].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[2].execRes.excepted, dev::eth::TransactionException::None);
+    BOOST_CHECK_EQUAL(result.first[3].execRes.excepted, dev::eth::TransactionException::None);
 
     // Check results
     dev::bytes output = parseOutput(result.first[0].execRes.output);
